@@ -1,0 +1,231 @@
+<!doctype html>
+<html>
+
+<head>
+    <title>Realtime Chat</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs/lib/stomp.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #e5ddd5;
+            margin: 0;
+        }
+        
+        #chat-container {
+            width: 420px;
+            margin: 40px auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+        
+        #chat-header {
+            background: #075E54;
+            color: white;
+            padding: 15px;
+            font-size: 18px;
+        }
+        
+        #login {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        #messages {
+            height: 400px;
+            overflow-y: auto;
+            padding: 15px;
+            background: #efeae2;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .message {
+            max-width: 70%;
+            padding: 8px 12px;
+            margin: 5px 0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .me {
+            align-self: flex-end;
+            background: #dcf8c6;
+        }
+        
+        .other {
+            align-self: flex-start;
+            background: white;
+        }
+        
+        .sender {
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 2px;
+        }
+        
+        #chat-input {
+            display: flex;
+            padding: 10px;
+            border-top: 1px solid #ddd;
+            background: #f0f0f0;
+        }
+        
+        #chat-input input {
+            flex: 1;
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            margin-right: 5px;
+        }
+        
+        #chat-input button {
+            background: #25D366;
+            border: none;
+            padding: 8px 15px;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        #chat-input button:hover {
+            background: #20bd5c;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="chat-container">
+
+        <div id="chat-header">
+            Realtime Chat
+        </div>
+
+        <div id="login">
+
+            <input id="username" placeholder="Your username">
+            <input id="receiver" placeholder="Chat with">
+
+            <button onclick="connect()">Connect</button>
+
+        </div>
+
+        <div id="messages"></div>
+
+        <div id="chat-input">
+
+            <input id="message" placeholder="Type message..." onkeypress="handleEnter(event)">
+            <button onclick="sendMessage()">Send</button>
+
+        </div>
+
+    </div>
+
+    <script>
+        let stompClient = null
+        let username = null
+        let connected = false
+
+        function connect() {
+
+            if (connected) {
+                alert("Already connected")
+                return
+            }
+
+            username = document.getElementById("username").value
+
+            let socket = new SockJS("/ws-chat?username=" + username)
+
+            stompClient = Stomp.over(socket)
+
+            stompClient.connect({}, function(frame) {
+
+                connected = true
+
+                appendSystemMessage("Connected as " + username)
+
+                stompClient.subscribe("/user/queue/messages", function(message) {
+
+                    let msg = JSON.parse(message.body)
+
+                    appendMessage(msg.sender, msg.content)
+
+                })
+
+            })
+
+        }
+
+        function appendSystemMessage(text) {
+
+            let messages = document.getElementById("messages")
+
+            let div = document.createElement("div")
+            div.style.textAlign = "center"
+            div.style.fontSize = "12px"
+            div.style.color = "gray"
+            div.innerHTML = text
+
+            messages.appendChild(div)
+
+        }
+
+        function appendMessage(sender, content) {
+
+            let messages = document.getElementById("messages")
+
+            let msgDiv = document.createElement("div")
+
+            if (sender === username) {
+                msgDiv.className = "message me"
+                msgDiv.innerHTML = "<div>" + content + "</div>"
+            } else {
+                msgDiv.className = "message other"
+                msgDiv.innerHTML = "<div class='sender'>" + sender + "</div>" + content
+            }
+
+            messages.appendChild(msgDiv)
+
+            messages.scrollTop = messages.scrollHeight
+
+        }
+
+        function sendMessage() {
+
+            let receiver = document.getElementById("receiver").value
+            let content = document.getElementById("message").value
+
+            if (content.trim() === "") return
+
+            let message = {
+
+                sender: username,
+                receiver: receiver,
+                content: content
+
+            }
+
+            stompClient.send("/app/chat.private", {}, JSON.stringify(message))
+
+            appendMessage(username, content)
+
+            document.getElementById("message").value = ""
+
+        }
+
+        function handleEnter(e) {
+            if (e.key === "Enter") {
+                sendMessage()
+            }
+        }
+    </script>
+
+</body>
+
+</html>

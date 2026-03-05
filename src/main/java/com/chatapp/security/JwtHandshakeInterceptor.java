@@ -3,33 +3,26 @@ package com.chatapp.security;
 import java.util.Map;
 
 import org.springframework.http.server.ServerHttpRequest;
-import org.springframework.http.server.ServletServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
-    private final JwtTokenProvider jwtTokenProvider;
-
-    public JwtHandshakeInterceptor(JwtTokenProvider jwtTokenProvider) {
-        this.jwtTokenProvider = jwtTokenProvider;
-    }
-
     @Override
-    public boolean beforeHandshake(ServerHttpRequest request,
-                                   org.springframework.http.server.ServerHttpResponse response,
-                                   WebSocketHandler wsHandler,
-                                   Map<String, Object> attributes) {
+    public boolean beforeHandshake(
+            ServerHttpRequest request,
+            ServerHttpResponse response,
+            WebSocketHandler wsHandler,
+            Map<String, Object> attributes) {
 
-        String token = extractToken(request);
+        String query = request.getURI().getQuery();
 
-        if (token != null && jwtTokenProvider.validateToken(token)) {
+        if(query != null && query.contains("username=")){
 
-            String username = jwtTokenProvider.getUsernameFromToken(token);
+            String username = query.split("=")[1];
 
-            attributes.put("user", username);
+            attributes.put("username", username);
 
             return true;
         }
@@ -39,24 +32,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
     @Override
     public void afterHandshake(ServerHttpRequest request,
-                               org.springframework.http.server.ServerHttpResponse response,
+                               ServerHttpResponse response,
                                WebSocketHandler wsHandler,
-                               Exception exception) {
-    }
-
-    private String extractToken(ServerHttpRequest request) {
-
-        if (request instanceof ServletServerHttpRequest servletRequest) {
-
-            HttpServletRequest httpRequest = servletRequest.getServletRequest();
-
-            String authHeader = httpRequest.getHeader("Authorization");
-
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                return authHeader.substring(7);
-            }
-        }
-
-        return null;
-    }
+                               Exception exception) {}
 }
